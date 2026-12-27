@@ -1,12 +1,287 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Maintain your PMI certification</title>
-</head>
-    <p>Below is a list of resources to help maintain your PMP, CAPM, or any other certification provided by PMI. It is still a work-in-progress, so not all data is available.</p>
-<body>
-<iframe src="https://docs.google.com/spreadsheets/d/e/2PACX-1vQB1jE0mmfAbCPX2Naw6ibs6nHEZpEECLkeLc-Zk5E9oiHJt6Za_EEG4qzkhLgFmFk1AmJ4TkfY1MEz/pubhtml?gid=0&amp;single=true&amp;widget=true&amp;headers=false" style="width: 100%; height: 500px; border: none;"></iframe>
-</body>
-</html>
+---
+layout: page
+title: Maintain your PMI certification
+subtitle: Find courses that earn PDUs
+full-width: true
+---
+{% raw %}
+<style>
+  /* Everything is scoped to #pdu so it can't affect the rest of the site */
+  #pdu { max-width: 1140px; margin: 0 auto; }
+  #pdu .pdu-controls { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: .75rem; margin: 1.5rem 0 .75rem; }
+  #pdu label { font-size: .85rem; font-weight: 600; margin: 0; }
+  #pdu input[type=search], #pdu select {
+    display: block; width: 100%; height: 2.75rem; margin-top: .25rem; padding: 0 .6rem;
+    font: inherit; font-size: 1rem; font-weight: 400; color: #333;
+    background: #fff; border: 1px solid #8a8a8a; border-radius: 4px;
+  }
+  #pdu .pdu-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; margin-bottom: .75rem; font-size: .95rem; }
+  #pdu .pdu-check { display: flex; align-items: center; gap: .4rem; font-weight: 400; font-size: .95rem; }
+  #pdu button { font: inherit; cursor: pointer; }
+  #pdu .pdu-link { background: none; border: 0; padding: .25rem 0; text-decoration: underline; color: inherit; }
+  #pdu .pdu-more { display: block; margin: 1.25rem auto; padding: .6rem 1.5rem; background: #fff; color: #333; border: 1px solid #8a8a8a; border-radius: 4px; }
+  #pdu .pdu-more:hover { background: #f1f1f1; }
+  #pdu [hidden] { display: none !important; }
+
+  #pdu table { display: table; width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .95rem; line-height: 1.4; }
+  #pdu table tr, #pdu table tr:nth-child(2n) { background: transparent; border: 0; border-bottom: 1px solid #ddd; }
+  #pdu table th, #pdu table td { border: 0; padding: .7rem .5rem; vertical-align: top; overflow-wrap: break-word; }
+  #pdu thead th { position: sticky; top: var(--pdu-top, 0px); z-index: 1; background: #fff; vertical-align: bottom; box-shadow: inset 0 -2px 0 #555; }
+  #pdu thead button { background: none; border: 0; padding: 0; font-weight: 700; text-align: inherit; color: #333; }
+  #pdu thead button::after { content: " \2195"; color: #888; font-weight: 400; }
+  #pdu th[aria-sort=ascending] button::after { content: " \2191"; color: #333; }
+  #pdu th[aria-sort=descending] button::after { content: " \2193"; color: #333; }
+  #pdu table .pdu-num { text-align: right; font-variant-numeric: tabular-nums; }
+  #pdu .pdu-total { font-weight: 700; }
+  #pdu .pdu-zero { color: #757575; }
+  #pdu .pdu-title { font-weight: 600; }
+  #pdu .pdu-meta { font-size: .85rem; color: #595959; }
+
+  /* On phones, each row becomes a card */
+  @media (max-width: 767px) {
+    #pdu .pdu-controls { grid-template-columns: 1fr 1fr; }
+    #pdu .pdu-controls label:first-child { grid-column: 1 / -1; }
+    #pdu table, #pdu tbody { display: block; }
+    #pdu thead { display: none; }
+    #pdu tbody tr { display: grid; grid-template-columns: repeat(4, 1fr); padding: .9rem 0; }
+    #pdu tbody td { padding: 0 .5rem 0 0; }
+    #pdu tbody td:nth-child(-n+3) { grid-column: 1 / -1; }
+    #pdu tbody td:nth-child(3) { font-size: .85rem; color: #595959; margin-bottom: .5rem; }
+    #pdu table td.pdu-num { text-align: left; }
+    #pdu td.pdu-num::before { content: attr(data-label); display: block; font-size: .75rem; font-weight: 400; color: #595959; }
+  }
+  @media (min-width: 768px) { #pdu .pdu-sort { display: none; } }
+</style>
+
+<div id="pdu">
+  <p>Below is a list of resources to help maintain your PMP, CAPM, or any other certification provided by PMI. It is still a work-in-progress, so not all data is available.</p>
+
+  <div id="pdu-app" hidden>
+    <div class="pdu-controls">
+      <label>Search
+        <input type="search" id="pdu-q" placeholder="Title, instructor, or skill" autocomplete="off">
+      </label>
+      <label>PDU category
+        <select id="pdu-cat">
+          <option value="">Any</option>
+          <option value="ways">Ways of Working</option>
+          <option value="power">Power Skills</option>
+          <option value="biz">Business Acumen</option>
+        </select>
+      </label>
+      <label>Total PDUs
+        <select id="pdu-len">
+          <option value="">Any</option>
+          <option value="0-0.5">0.5 or less</option>
+          <option value="0.51-1">0.75 to 1</option>
+          <option value="1.01-2">1.25 to 2</option>
+          <option value="2.01-999">More than 2</option>
+        </select>
+      </label>
+      <label>Language
+        <select id="pdu-lang"><option value="">All</option></select>
+      </label>
+      <label class="pdu-sort">Sort by
+        <select id="pdu-sort">
+          <option value="title:1">Title, A to Z</option>
+          <option value="total:-1">Most PDUs</option>
+          <option value="total:1">Fewest PDUs</option>
+          <option value="ways:-1">Most Ways of Working</option>
+          <option value="power:-1">Most Power Skills</option>
+          <option value="biz:-1">Most Business Acumen</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="pdu-bar">
+      <span id="pdu-count" role="status"></span>
+      <label class="pdu-check"><input type="checkbox" id="pdu-ccrs"> Confirmed in CCRS only</label>
+      <button type="button" class="pdu-link" id="pdu-reset">Reset filters</button>
+    </div>
+
+    <table>
+      <colgroup><col><col style="width:22%"><col style="width:11%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:9%"></colgroup>
+      <thead><tr>
+        <th scope="col"><button type="button" data-sort="title">Course</button></th>
+        <th scope="col">Skills</th>
+        <th scope="col"><button type="button" data-sort="lang">Language</button></th>
+        <th scope="col" class="pdu-num"><button type="button" data-sort="ways">Ways of Working</button></th>
+        <th scope="col" class="pdu-num"><button type="button" data-sort="power">Power Skills</button></th>
+        <th scope="col" class="pdu-num"><button type="button" data-sort="biz">Business Acumen</button></th>
+        <th scope="col" class="pdu-num"><button type="button" data-sort="total">Total PDUs</button></th>
+      </tr></thead>
+      <tbody id="pdu-rows"></tbody>
+    </table>
+    <button type="button" class="pdu-more" id="pdu-more">Show more</button>
+  </div>
+
+  <p id="pdu-status" role="status">Loading courses…</p>
+</div>
+
+<script>
+(function () {
+  // ---- Settings you might want to change ----
+  var SHEET = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQB1jE0mmfAbCPX2Naw6ibs6nHEZpEECLkeLc-Zk5E9oiHJt6Za_EEG4qzkhLgFmFk1AmJ4TkfY1MEz';
+  var DEFAULT_LANGUAGE = 'English';  // use '' to start with every language
+  var PAGE_SIZE = 50;
+  // -------------------------------------------
+
+  var $ = function (id) { return document.getElementById('pdu-' + id); };
+  var rows = [], shown = PAGE_SIZE, sortKey = 'title', sortDir = 1;
+
+  // CSV parser that copes with quoted commas, quotes and line breaks
+  function parseCSV(text) {
+    var out = [], row = [], cell = '', quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; }
+        else quoted = false;
+      } else if (c === '"') quoted = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); out.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    if (cell || row.length) { row.push(cell); out.push(row); }
+    return out;
+  }
+
+  // Ignore case and accents, so "gestion" finds "gestión"
+  function fold(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+  // Columns are looked up by header name, so reordering the sheet is safe
+  function load(text) {
+    var data = parseCSV(text), head = data.shift().map(function (h) { return h.trim(); });
+    ['Resource', 'Language', 'Total PDUs'].forEach(function (h) {
+      if (head.indexOf(h) < 0) throw new Error('Column not found in sheet: ' + h);
+    });
+    return data.map(function (r) {
+      function get(name) {
+        var v = (r[head.indexOf(name)] || '').trim();
+        return /^#?N\/A$/.test(v) || v === 'Could not find' ? '' : v;
+      }
+      var o = {
+        title: get('Resource'), url: get('URL'), lang: get('Language'),
+        who: get('Author | Instructor').split(/\s*\n\s*/).filter(Boolean).join(', '),
+        skills: get('Skills').replace(/"/g, ''),
+        courseId: get('PMI Course ID'), ccrs: get('Confirmed in CCRS').toUpperCase() === 'TRUE',
+        ways: parseFloat(get('Ways of Working')) || 0, power: parseFloat(get('Power Skills')) || 0,
+        biz: parseFloat(get('Business Acumen')) || 0, total: parseFloat(get('Total PDUs')) || 0
+      };
+      o.text = fold([o.title, o.who, o.skills].join(' '));
+      return o;
+    }).filter(function (o) { return o.title; });
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function rowEl(o) {
+    var tr = el('tr'), td = el('td'), t;
+    if (/^https?:\/\//.test(o.url)) {
+      t = el('a', 'pdu-title', o.title); t.href = o.url; t.target = '_blank'; t.rel = 'noopener';
+    } else t = el('span', 'pdu-title', o.title);
+    td.appendChild(t);
+    if (o.who) td.appendChild(el('div', 'pdu-meta', o.who));
+    if (o.ccrs) td.appendChild(el('div', 'pdu-meta', '✓ Confirmed in CCRS' + (o.courseId ? ' · PMI course ID ' + o.courseId : '')));
+    else if (o.courseId) td.appendChild(el('div', 'pdu-meta', 'PMI course ID ' + o.courseId));
+    tr.appendChild(td);
+    tr.appendChild(el('td', 'pdu-meta', o.skills));
+    tr.appendChild(el('td', '', o.lang));
+    [['ways', 'Ways'], ['power', 'Power'], ['biz', 'Business'], ['total', 'Total']].forEach(function (c) {
+      var n = o[c[0]], cell = el('td', 'pdu-num' + (c[0] === 'total' ? ' pdu-total' : n ? '' : ' pdu-zero'), n.toFixed(2));
+      cell.setAttribute('data-label', c[1]);
+      tr.appendChild(cell);
+    });
+    return tr;
+  }
+
+  function render() {
+    var words = fold($('q').value).split(/\s+/).filter(Boolean), cat = $('cat').value,
+        lang = $('lang').value, range = $('len').value.split('-'), ccrs = $('ccrs').checked;
+    var hits = rows.filter(function (o) {
+      return (!lang || o.lang === lang) && (!cat || o[cat] > 0) && (!ccrs || o.ccrs) &&
+        (range.length < 2 || (o.total >= +range[0] && o.total <= +range[1])) &&
+        words.every(function (w) { return o.text.indexOf(w) >= 0; });
+    }).sort(function (a, b) {
+      var x = a[sortKey], y = b[sortKey];
+      var d = typeof x === 'number' ? x - y : x.localeCompare(y, undefined, { numeric: true });
+      return d * sortDir || a.title.localeCompare(b.title, undefined, { numeric: true });
+    });
+    var frag = document.createDocumentFragment();
+    hits.slice(0, shown).forEach(function (o) { frag.appendChild(rowEl(o)); });
+    $('rows').textContent = '';
+    $('rows').appendChild(frag);
+    $('count').textContent = hits.length
+      ? 'Showing ' + Math.min(shown, hits.length).toLocaleString() + ' of ' + hits.length.toLocaleString() + ' courses'
+      : 'No courses match. Try fewer filters.';
+    $('more').hidden = hits.length <= shown;
+    document.querySelectorAll('#pdu thead button').forEach(function (b) {
+      var th = b.parentNode;
+      if (b.dataset.sort === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+    $('sort').value = sortKey + ':' + sortDir;
+  }
+
+  function update() { shown = PAGE_SIZE; render(); }
+
+  function reset() {
+    $('q').value = $('cat').value = $('len').value = '';
+    $('lang').value = DEFAULT_LANGUAGE;
+    if ($('lang').selectedIndex < 0) $('lang').value = '';
+    $('ccrs').checked = false;
+    sortKey = 'title'; sortDir = 1;
+    update();
+  }
+
+  $('q').addEventListener('input', update);
+  ['cat', 'len', 'lang', 'ccrs'].forEach(function (id) { $(id).addEventListener('change', update); });
+  $('sort').addEventListener('change', function () {
+    var p = this.value.split(':'); sortKey = p[0]; sortDir = +p[1]; update();
+  });
+  $('reset').addEventListener('click', reset);
+  $('more').addEventListener('click', function () { shown += PAGE_SIZE; render(); });
+  document.querySelectorAll('#pdu thead button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.dataset.sort, text = k === 'title' || k === 'lang';
+      sortDir = k === sortKey ? -sortDir : text ? 1 : -1;  // numbers start high to low
+      sortKey = k; update();
+    });
+  });
+
+  // Keep the sticky column headings just below the theme's fixed navbar
+  function placeHead() {
+    var nav = document.querySelector('.navbar-custom');
+    var fixed = nav && /fixed|sticky/.test(getComputedStyle(nav).position);
+    document.getElementById('pdu').style.setProperty('--pdu-top', (fixed ? nav.offsetHeight : 0) + 'px');
+  }
+  ['scroll', 'resize'].forEach(function (ev) { window.addEventListener(ev, placeHead, { passive: true }); });
+  placeHead();
+
+  fetch(SHEET + '/pub?gid=0&single=true&output=csv')
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (text) {
+      rows = load(text);
+      var langs = {};
+      rows.forEach(function (o) { if (o.lang) langs[o.lang] = 1; });
+      Object.keys(langs).sort().forEach(function (l) { var op = el('option', '', l); op.value = l; $('lang').appendChild(op); });
+      reset();
+      $('status').hidden = true;
+      $('app').hidden = false;
+    })
+    .catch(function (e) {
+      console.error(e);
+      $('status').textContent = 'The course list could not be loaded. ';
+      var a = el('a', '', 'Open the spreadsheet instead');
+      a.href = SHEET + '/pubhtml?gid=0&single=true';
+      $('status').appendChild(a);
+    });
+})();
+</script>
+{% endraw %}
