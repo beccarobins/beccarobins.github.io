@@ -1,7 +1,7 @@
 ---
 layout: page
 title: Maintain your PMI certification
-subtitle: Find courses that earn PDUs
+subtitle: LinkedIn Learning courses that earn PDUs, minus the scavenger hunt
 full-width: true
 ---
 {% raw %}
@@ -15,6 +15,21 @@ full-width: true
     font: inherit; font-size: 1rem; font-weight: 400; color: #333;
     background: #fff; border: 1px solid #8a8a8a; border-radius: 4px;
   }
+  #pdu .pdu-note { padding: .75rem 1rem; background: #f3f3f3; border-radius: 4px; }
+  /* Two range inputs stacked on one track make the min/max slider */
+  #pdu .pdu-range-head { display: flex; justify-content: space-between; font-size: .85rem; font-weight: 600; }
+  #pdu #pdu-range-text { font-weight: 400; font-variant-numeric: tabular-nums; }
+  #pdu .pdu-slider { position: relative; height: 2.75rem; margin-top: .25rem; --a: 0%; --b: 100%; }
+  #pdu .pdu-slider::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 3px); height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, #ccc var(--a), #404040 var(--a), #404040 var(--b), #ccc var(--b)); }
+  #pdu .pdu-slider input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; padding: 0;
+    background: none; border: 0; outline: 0; pointer-events: none; -webkit-appearance: none; appearance: none; }
+  #pdu .pdu-slider input::-webkit-slider-runnable-track { background: none; border: 0; }
+  #pdu .pdu-slider input::-moz-range-track { background: none; border: 0; }
+  #pdu .pdu-slider input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid #404040; cursor: pointer; }
+  #pdu .pdu-slider input::-moz-range-thumb { box-sizing: border-box; pointer-events: auto; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid #404040; cursor: pointer; }
+  #pdu .pdu-slider input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #7db8f0; }
+  #pdu .pdu-slider input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px #7db8f0; }
   #pdu .pdu-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; margin-bottom: .75rem; font-size: .95rem; }
   #pdu .pdu-check { display: flex; align-items: center; gap: .4rem; font-weight: 400; font-size: .95rem; }
   #pdu button { font: inherit; cursor: pointer; }
@@ -54,7 +69,9 @@ full-width: true
 </style>
 
 <div id="pdu">
-  <p>Below is a list of resources to help maintain your PMP, CAPM, or any other certification provided by PMI. It is still a work-in-progress, so not all data is available.</p>
+  <p>If you hold a PMP, CAPM, or another PMI certification, you have to keep earning professional development units (PDUs) to hang on to it. PMI lists courses that count in its <a href="https://ccrs.pmi.org/" target="_blank" rel="noopener">Continuing Certification Requirements System</a> (CCRS), which is also where you report the PDUs you've earned.</p>
+  <p>CCRS is quite difficult to navigate. After getting lost in it more often than I'd like to admit, I made this page so you can search, filter, and sort the courses instead.</p>
+  <p class="pdu-note"><strong>For now, this list only covers LinkedIn Learning courses.</strong> They aren't the only way to earn PDUs, just the only ones I've gotten to. I hope to add books next. It's still a work in progress, so some courses are missing a link, instructor, or skills.</p>
 
   <div id="pdu-app" hidden>
     <div class="pdu-controls">
@@ -69,15 +86,13 @@ full-width: true
           <option value="biz">Business Acumen</option>
         </select>
       </label>
-      <label>Total PDUs
-        <select id="pdu-len">
-          <option value="">Any</option>
-          <option value="0-0.5">0.5 or less</option>
-          <option value="0.51-1">0.75 to 1</option>
-          <option value="1.01-2">1.25 to 2</option>
-          <option value="2.01-999">More than 2</option>
-        </select>
-      </label>
+      <div class="pdu-range" role="group" aria-labelledby="pdu-range-label">
+        <div class="pdu-range-head"><span id="pdu-range-label">Total PDUs</span> <span id="pdu-range-text"></span></div>
+        <div class="pdu-slider">
+          <input type="range" id="pdu-min" step="0.25" aria-label="Minimum total PDUs">
+          <input type="range" id="pdu-max" step="0.25" aria-label="Maximum total PDUs">
+        </div>
+      </div>
       <label>Language
         <select id="pdu-lang"><option value="">All</option></select>
       </label>
@@ -171,7 +186,7 @@ full-width: true
       };
       o.text = fold([o.title, o.who, o.skills].join(' '));
       return o;
-    }).filter(function (o) { return o.title; });
+    }).filter(function (o) { return o.title && o.total > 0; });  // skip unfinished rows
   }
 
   function el(tag, cls, text) {
@@ -203,10 +218,10 @@ full-width: true
 
   function render() {
     var words = fold($('q').value).split(/\s+/).filter(Boolean), cat = $('cat').value,
-        lang = $('lang').value, range = $('len').value.split('-'), ccrs = $('ccrs').checked;
+        lang = $('lang').value, lo = +$('min').value, hi = +$('max').value, ccrs = $('ccrs').checked;
     var hits = rows.filter(function (o) {
       return (!lang || o.lang === lang) && (!cat || o[cat] > 0) && (!ccrs || o.ccrs) &&
-        (range.length < 2 || (o.total >= +range[0] && o.total <= +range[1])) &&
+        o.total >= lo && o.total <= hi &&
         words.every(function (w) { return o.text.indexOf(w) >= 0; });
     }).sort(function (a, b) {
       var x = a[sortKey], y = b[sortKey];
@@ -218,7 +233,7 @@ full-width: true
     $('rows').textContent = '';
     $('rows').appendChild(frag);
     $('count').textContent = hits.length
-      ? 'Showing ' + Math.min(shown, hits.length).toLocaleString() + ' of ' + hits.length.toLocaleString() + ' courses'
+      ? 'Showing ' + Math.min(shown, hits.length).toLocaleString() + ' of ' + hits.length.toLocaleString() + (hits.length === 1 ? ' course' : ' courses')
       : 'No courses match. Try fewer filters.';
     $('more').hidden = hits.length <= shown;
     document.querySelectorAll('#pdu thead button').forEach(function (b) {
@@ -231,8 +246,27 @@ full-width: true
 
   function update() { shown = PAGE_SIZE; render(); }
 
+  // Paint the slider and its "0.25 to 6.75" text
+  function drawSlider() {
+    var a = +$('min').value, b = +$('max').value, lo = +$('min').min, hi = +$('min').max;
+    // 12px is half a thumb, so the dark bar ends at the thumb centres
+    function pos(v) { var f = (v - lo) / (hi - lo || 1); return 'calc(' + f * 100 + '% + ' + (12 - 24 * f) + 'px)'; }
+    var box = $('min').parentNode;
+    box.style.setProperty('--a', pos(a));
+    box.style.setProperty('--b', pos(b));
+    $('min').style.zIndex = a > (lo + hi) / 2 ? 2 : 0;  // keeps the left thumb reachable at the far right
+    $('range-text').textContent = a === b ? a.toFixed(2) : a.toFixed(2) + ' to ' + b.toFixed(2);
+  }
+
+  function setupSlider() {
+    var totals = rows.map(function (o) { return o.total; });
+    var lo = Math.floor(Math.min.apply(null, totals) * 4) / 4, hi = Math.ceil(Math.max.apply(null, totals) * 4) / 4;
+    ['min', 'max'].forEach(function (id) { $(id).min = lo; $(id).max = hi; });
+  }
+
   function reset() {
-    $('q').value = $('cat').value = $('len').value = '';
+    $('q').value = $('cat').value = '';
+    $('min').value = $('min').min; $('max').value = $('max').max; drawSlider();
     $('lang').value = DEFAULT_LANGUAGE;
     if ($('lang').selectedIndex < 0) $('lang').value = '';
     $('ccrs').checked = false;
@@ -241,7 +275,9 @@ full-width: true
   }
 
   $('q').addEventListener('input', update);
-  ['cat', 'len', 'lang', 'ccrs'].forEach(function (id) { $(id).addEventListener('change', update); });
+  ['cat', 'lang', 'ccrs'].forEach(function (id) { $(id).addEventListener('change', update); });
+  $('min').addEventListener('input', function () { if (+this.value > +$('max').value) this.value = $('max').value; drawSlider(); update(); });
+  $('max').addEventListener('input', function () { if (+this.value < +$('min').value) this.value = $('min').value; drawSlider(); update(); });
   $('sort').addEventListener('change', function () {
     var p = this.value.split(':'); sortKey = p[0]; sortDir = +p[1]; update();
   });
@@ -271,6 +307,7 @@ full-width: true
       var langs = {};
       rows.forEach(function (o) { if (o.lang) langs[o.lang] = 1; });
       Object.keys(langs).sort().forEach(function (l) { var op = el('option', '', l); op.value = l; $('lang').appendChild(op); });
+      setupSlider();
       reset();
       $('status').hidden = true;
       $('app').hidden = false;
