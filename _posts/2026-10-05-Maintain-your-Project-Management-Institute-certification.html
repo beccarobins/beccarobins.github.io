@@ -51,6 +51,7 @@ full-width: true
   #pdu .pdu-total { font-weight: 700; }
   #pdu .pdu-zero { color: #757575; }
   #pdu .pdu-title { font-weight: 600; }
+  #pdu #pdu-credits { margin-top: 2.5rem; scroll-margin-top: 80px; }
   #pdu td .pdu-warn { color: #8a4b00; font-weight: 600; }
   #pdu .pdu-meta { font-size: .85rem; color: #595959; }
 
@@ -73,7 +74,7 @@ full-width: true
 <div id="pdu">
   <p>If you hold a PMP, CAPM, or another PMI certification, you have to keep earning professional development units (PDUs) to hang on to it. PMI lists courses that count in its <a href="https://ccrs.pmi.org/" target="_blank" rel="noopener">Continuing Certification Requirements System</a> (CCRS), which is also where you report the PDUs you've earned.</p>
   <p>The CCRS can be quite difficult to navigate. After getting lost in it more often than I'd like to admit, I made this page so you (and I) can search, filter, and sort your options instead.</p>
-  <p class="pdu-note"><strong>For now, this list covers LinkedIn Learning courses and books.</strong> They aren't the only ways to earn PDUs, just the ones I've gotten to. PDUs for books are my own estimates, based on page count and audiobook length. It's still a work in progress, so some entries are missing a link, author, or skills.</p>
+  <p class="pdu-note"><strong>For now, this list covers LinkedIn Learning courses and books.</strong> They aren't the only ways to earn PDUs, just the ones I've gotten to. PDUs for books are my own estimates, based on page count and audiobook length. Most of the books come from lists other people made, <a href="#pdu-credits">credited below the table</a>. It's still a work in progress, so some entries are missing a link, author, or skills.</p>
 
   <div id="pdu-app" hidden>
     <div class="pdu-controls">
@@ -137,6 +138,12 @@ full-width: true
       <tbody id="pdu-rows"></tbody>
     </table>
     <button type="button" class="pdu-more" id="pdu-more">Show more</button>
+
+    <div id="pdu-credits" hidden>
+      <h2>Where these books came from</h2>
+      <p>I didn't find these books on my own. Most of them come from lists other people put together, and they deserve the credit. Some books appear on more than one list.</p>
+      <ul id="pdu-sources"></ul>
+    </div>
   </div>
 
   <p id="pdu-status" role="status">Loading courses and books…</p>
@@ -146,13 +153,13 @@ full-width: true
 (function () {
   // ---- Settings you might want to change ----
   var SHEET = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQB1jE0mmfAbCPX2Naw6ibs6nHEZpEECLkeLc-Zk5E9oiHJt6Za_EEG4qzkhLgFmFk1AmJ4TkfY1MEz';
-  var COURSES_GID = '0', BOOKS_GID = '826448673';  // the number after gid= in each tab's URL
+  var COURSES_GID = '0', BOOKS_GID = '826448673', HELPER_GID = '1502287336';  // the number after gid= in each tab's URL
   var DEFAULT_LANGUAGE = 'English';  // use '' to start with every language
   var PAGE_SIZE = 50;
   // -------------------------------------------
 
   var $ = function (id) { return document.getElementById('pdu-' + id); };
-  var rows = [], shown = PAGE_SIZE, sortKey = 'title', sortDir = 1;
+  var rows = [], sources = {}, shown = PAGE_SIZE, sortKey = 'title', sortDir = 1;
 
   // CSV parser that copes with quoted commas, quotes and line breaks
   function parseCSV(text) {
@@ -215,6 +222,17 @@ full-width: true
 
   // Books have one category each, so all of a book's PDUs go in that column.
   // URL and Language are optional: add those columns to the Books tab and they'll be used.
+  // The Helper tab has a "Book source" heading with one source name and URL per row below it
+  function loadSources(text) {
+    var urls = {}, started = false;
+    parseCSV(text).forEach(function (r) {
+      var name = (r[0] || '').trim(), url = (r[1] || '').trim();
+      if (name === 'Book source') started = true;
+      else if (started && name && /^https?:\/\//.test(url)) urls[name] = url;
+    });
+    return urls;
+  }
+
   // Books without a URL get a WorldCat (library catalog) search for the main title and first author
   function findBook(title, authors) {
     return 'https://search.worldcat.org/search?q=' + encodeURIComponent(title.split(': ')[0] + ' ' + authors.split('\n')[0].trim());
@@ -225,6 +243,7 @@ full-width: true
       var total = num(get('Total PDUs')), cat = get('PDU Category'), print = num(get('Physical')), audio = num(get('Audio'));
       return {
         type: 'book', title: get('Resource'), url: get('URL'), lang: get('Language') || 'English',
+        from: get('Source').split(/\s*[;\n]\s*/).filter(Boolean),
         find: get('URL') ? '' : findBook(get('Resource'), get('Author')),
         who: people(get('Author')), skills: get('Skills').replace(/"/g, ''), ccrs: false,
         note: print && audio ? 'Print ' + print.toFixed(2) + ' · Audio ' + audio.toFixed(2) + ' PDUs (average shown)' : '',
@@ -241,6 +260,27 @@ full-width: true
     return e;
   }
 
+  // A source's name, linked if the Helper tab has a URL for it
+  function sourceEl(name) {
+    if (!sources[name]) return el('span', '', name);
+    var a = el('a', '', name);
+    a.href = sources[name]; a.target = '_blank'; a.rel = 'noopener';
+    return a;
+  }
+
+  // The credits below the table: every source the books use, biggest first
+  function showCredits() {
+    var counts = {};
+    rows.forEach(function (o) { (o.from || []).forEach(function (n) { counts[n] = (counts[n] || 0) + 1; }); });
+    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).forEach(function (n) {
+      var li = el('li');
+      li.appendChild(sourceEl(n));
+      li.appendChild(document.createTextNode(' (' + counts[n] + (counts[n] === 1 ? ' book)' : ' books)')));
+      $('sources').appendChild(li);
+    });
+    $('credits').hidden = !$('sources').children.length;
+  }
+
   function rowEl(o) {
     var tr = el('tr'), td = el('td'), t;
     if (/^https?:\/\//.test(o.url)) {
@@ -250,6 +290,14 @@ full-width: true
     td.appendChild(el('div', 'pdu-meta', (o.type === 'book' ? 'Book' : 'Online course') + (o.who ? ' · ' + o.who : '')));
     if (o.note) td.appendChild(el('div', 'pdu-meta', o.note));
     if (o.warn) td.appendChild(el('div', 'pdu-meta pdu-warn', '⚠ ' + o.warn));
+    if (o.from && o.from.length) {
+      var from = el('div', 'pdu-meta', 'From: ');
+      o.from.forEach(function (name, i) {
+        if (i) from.appendChild(document.createTextNode(', '));
+        from.appendChild(sourceEl(name));
+      });
+      td.appendChild(from);
+    }
     if (o.find) {
       var line = el('div', 'pdu-meta'), a = el('a', '', 'Find this book on WorldCat');
       a.href = o.find; a.target = '_blank'; a.rel = 'noopener';
@@ -367,14 +415,19 @@ full-width: true
     return getTab(gid).then(load).catch(function (e) { console.error(name, e); failed.push(name); return []; });
   }
 
-  Promise.all([attempt('courses', COURSES_GID, loadCourses), attempt('books', BOOKS_GID, loadBooks)])
+  // Without the links, source names still show as plain text
+  var links = getTab(HELPER_GID).then(loadSources).catch(function (e) { console.error('sources', e); return {}; });
+
+  Promise.all([attempt('courses', COURSES_GID, loadCourses), attempt('books', BOOKS_GID, loadBooks), links])
     .then(function (lists) {
+      sources = lists[2];
       rows = lists[0].concat(lists[1]);
       if (!rows.length) throw new Error('No data loaded');
       var langs = {};
       rows.forEach(function (o) { if (o.lang) langs[o.lang] = 1; });
       Object.keys(langs).sort().forEach(function (l) { var op = el('option', '', l); op.value = l; $('lang').appendChild(op); });
       reset();
+      showCredits();
       $('status').hidden = !failed.length;
       $('status').textContent = failed.length ? 'The list of ' + failed[0] + " couldn't be loaded, so it's missing for now." : '';
       $('app').hidden = false;
