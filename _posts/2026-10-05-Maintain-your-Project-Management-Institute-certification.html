@@ -1,14 +1,15 @@
 ---
 layout: page
 title: Maintain your PMI certification
-subtitle: LinkedIn Learning courses that earn PDUs, minus the scavenger hunt
+subtitle: LinkedIn Learning courses and books that earn PDUs, minus the scavenger hunt
 full-width: true
 ---
 {% raw %}
 <style>
   /* Everything is scoped to #pdu so it can't affect the rest of the site */
   #pdu { max-width: 1140px; margin: 0 auto; }
-  #pdu .pdu-controls { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: .75rem; margin: 1.5rem 0 .75rem; }
+  #pdu .pdu-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem 1rem; margin: 1.5rem 0 .75rem; }
+  #pdu .pdu-controls label:first-child { grid-column: 1 / -1; }
   #pdu label { font-size: .85rem; font-weight: 600; margin: 0; }
   #pdu input[type=search], #pdu select {
     display: block; width: 100%; height: 2.75rem; margin-top: .25rem; padding: 0 .6rem;
@@ -50,12 +51,13 @@ full-width: true
   #pdu .pdu-total { font-weight: 700; }
   #pdu .pdu-zero { color: #757575; }
   #pdu .pdu-title { font-weight: 600; }
+  #pdu td .pdu-warn { color: #8a4b00; font-weight: 600; }
   #pdu .pdu-meta { font-size: .85rem; color: #595959; }
 
   /* On phones, each row becomes a card */
   @media (max-width: 767px) {
     #pdu .pdu-controls { grid-template-columns: 1fr 1fr; }
-    #pdu .pdu-controls label:first-child { grid-column: 1 / -1; }
+    #pdu .pdu-range { grid-column: 1 / -1; }
     #pdu table, #pdu tbody { display: block; }
     #pdu thead { display: none; }
     #pdu tbody tr { display: grid; grid-template-columns: repeat(4, 1fr); padding: .9rem 0; }
@@ -70,13 +72,20 @@ full-width: true
 
 <div id="pdu">
   <p>If you hold a PMP, CAPM, or another PMI certification, you have to keep earning professional development units (PDUs) to hang on to it. PMI lists courses that count in its <a href="https://ccrs.pmi.org/" target="_blank" rel="noopener">Continuing Certification Requirements System</a> (CCRS), which is also where you report the PDUs you've earned.</p>
-  <p>The CCRS can be quite difficult to navigate. After getting lost in it more often than I'd like to admit, I made this page so you (and I) can search, filter, and sort the courses instead.</p>
-  <p class="pdu-note"><strong>For now, this list only covers LinkedIn Learning courses.</strong> They aren't the only way to earn PDUs, just the only ones I've gotten to. I hope to add books next. It's still a work in progress, so some courses are missing a link, instructor, or skills.</p>
+  <p>The CCRS can be quite difficult to navigate. After getting lost in it more often than I'd like to admit, I made this page so you (and I) can search, filter, and sort your options instead.</p>
+  <p class="pdu-note"><strong>For now, this list covers LinkedIn Learning courses and books.</strong> They aren't the only ways to earn PDUs, just the ones I've gotten to. PDUs for books are my own estimates, based on page count and audiobook length. It's still a work in progress, so some entries are missing a link, author, or skills.</p>
 
   <div id="pdu-app" hidden>
     <div class="pdu-controls">
       <label>Search
-        <input type="search" id="pdu-q" placeholder="Title, instructor, or skill" autocomplete="off">
+        <input type="search" id="pdu-q" placeholder="Title, author, instructor, or skill" autocomplete="off">
+      </label>
+      <label>Type
+        <select id="pdu-type">
+          <option value="">All</option>
+          <option value="course">Online courses</option>
+          <option value="book">Books</option>
+        </select>
       </label>
       <label>PDU category
         <select id="pdu-cat">
@@ -117,7 +126,7 @@ full-width: true
     <table>
       <colgroup><col><col style="width:22%"><col style="width:11%"><col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:9%"></colgroup>
       <thead><tr>
-        <th scope="col"><button type="button" data-sort="title">Course</button></th>
+        <th scope="col"><button type="button" data-sort="title">Title</button></th>
         <th scope="col">Skills</th>
         <th scope="col"><button type="button" data-sort="lang">Language</button></th>
         <th scope="col" class="pdu-num"><button type="button" data-sort="ways">Ways of Working</button></th>
@@ -130,13 +139,14 @@ full-width: true
     <button type="button" class="pdu-more" id="pdu-more">Show more</button>
   </div>
 
-  <p id="pdu-status" role="status">Loading courses…</p>
+  <p id="pdu-status" role="status">Loading courses and books…</p>
 </div>
 
 <script>
 (function () {
   // ---- Settings you might want to change ----
   var SHEET = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQB1jE0mmfAbCPX2Naw6ibs6nHEZpEECLkeLc-Zk5E9oiHJt6Za_EEG4qzkhLgFmFk1AmJ4TkfY1MEz';
+  var COURSES_GID = '0', BOOKS_GID = '826448673';  // the number after gid= in each tab's URL
   var DEFAULT_LANGUAGE = 'English';  // use '' to start with every language
   var PAGE_SIZE = 50;
   // -------------------------------------------
@@ -165,28 +175,63 @@ full-width: true
   // Ignore case and accents, so "gestion" finds "gestión"
   function fold(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 
-  // Columns are looked up by header name, so reordering the sheet is safe
-  function load(text) {
+  // Turn a tab's CSV into one get(columnName) function per row.
+  // Columns are looked up by header name, so reordering a tab is safe.
+  function readTab(text, required) {
     var data = parseCSV(text), head = data.shift().map(function (h) { return h.trim(); });
-    ['Resource', 'Language', 'Total PDUs'].forEach(function (h) {
+    required.forEach(function (h) {
       if (head.indexOf(h) < 0) throw new Error('Column not found in sheet: ' + h);
     });
     return data.map(function (r) {
-      function get(name) {
+      return function (name) {
         var v = (r[head.indexOf(name)] || '').trim();
-        return /^#?N\/A$/.test(v) || v === 'Could not find' ? '' : v;
-      }
-      var o = {
-        title: get('Resource'), url: get('URL'), lang: get('Language'),
-        who: get('Author | Instructor').split(/\s*\n\s*/).filter(Boolean).join(', '),
-        skills: get('Skills').replace(/"/g, ''),
-        courseId: get('PMI Course ID'), ccrs: get('Confirmed in CCRS').toUpperCase() === 'TRUE',
-        ways: parseFloat(get('Ways of Working')) || 0, power: parseFloat(get('Power Skills')) || 0,
-        biz: parseFloat(get('Business Acumen')) || 0, total: parseFloat(get('Total PDUs')) || 0
+        return /^#/.test(v) || v === 'N/A' || v === 'Could not find' ? '' : v;
       };
-      o.text = fold([o.title, o.who, o.skills].join(' '));
-      return o;
-    }).filter(function (o) { return o.title && o.total > 0; });  // skip unfinished rows
+    });
+  }
+
+  function num(v) { return parseFloat(v) || 0; }
+  function people(v) { return v.split(/\s*\n\s*/).filter(Boolean).join(', '); }
+
+  function finish(list) {
+    list.forEach(function (o) { o.text = fold([o.title, o.who, o.skills].join(' ')); });
+    return list.filter(function (o) { return o.title && o.total > 0; });  // skip unfinished rows
+  }
+
+  function loadCourses(text) {
+    return finish(readTab(text, ['Resource', 'Language', 'Total PDUs']).map(function (get) {
+      var id = get('PMI Course ID'), ccrs = get('Confirmed in CCRS').toUpperCase() === 'TRUE',
+          missing = !ccrs && get('Not in CCRS').toUpperCase() === 'TRUE';
+      return {
+        type: 'course', title: get('Resource'), url: get('URL'), lang: get('Language'),
+        who: people(get('Author | Instructor')), skills: get('Skills').replace(/"/g, ''), ccrs: ccrs,
+        warn: missing ? 'Not in CCRS: proceed at your own peril' : '',
+        note: [ccrs ? '✓ Confirmed in CCRS' : '', id ? 'PMI course ID ' + id : ''].filter(Boolean).join(' · '),
+        ways: num(get('Ways of Working')), power: num(get('Power Skills')),
+        biz: num(get('Business Acumen')), total: num(get('Total PDUs'))
+      };
+    }));
+  }
+
+  // Books have one category each, so all of a book's PDUs go in that column.
+  // URL and Language are optional: add those columns to the Books tab and they'll be used.
+  // Books without a URL get a WorldCat (library catalog) search for the main title and first author
+  function findBook(title, authors) {
+    return 'https://search.worldcat.org/search?q=' + encodeURIComponent(title.split(': ')[0] + ' ' + authors.split('\n')[0].trim());
+  }
+
+  function loadBooks(text) {
+    return finish(readTab(text, ['Resource', 'Total PDUs', 'PDU Category']).map(function (get) {
+      var total = num(get('Total PDUs')), cat = get('PDU Category'), print = num(get('Physical')), audio = num(get('Audio'));
+      return {
+        type: 'book', title: get('Resource'), url: get('URL'), lang: get('Language') || 'English',
+        find: get('URL') ? '' : findBook(get('Resource'), get('Author')),
+        who: people(get('Author')), skills: get('Skills').replace(/"/g, ''), ccrs: false,
+        note: print && audio ? 'Print ' + print.toFixed(2) + ' · Audio ' + audio.toFixed(2) + ' PDUs (average shown)' : '',
+        ways: cat === 'Ways of Working' ? total : 0, power: cat === 'Power Skills' ? total : 0,
+        biz: cat === 'Business Acumen' ? total : 0, total: total
+      };
+    }));
   }
 
   function el(tag, cls, text) {
@@ -202,9 +247,14 @@ full-width: true
       t = el('a', 'pdu-title', o.title); t.href = o.url; t.target = '_blank'; t.rel = 'noopener';
     } else t = el('span', 'pdu-title', o.title);
     td.appendChild(t);
-    if (o.who) td.appendChild(el('div', 'pdu-meta', o.who));
-    if (o.ccrs) td.appendChild(el('div', 'pdu-meta', '✓ Confirmed in CCRS' + (o.courseId ? ' · PMI course ID ' + o.courseId : '')));
-    else if (o.courseId) td.appendChild(el('div', 'pdu-meta', 'PMI course ID ' + o.courseId));
+    td.appendChild(el('div', 'pdu-meta', (o.type === 'book' ? 'Book' : 'Online course') + (o.who ? ' · ' + o.who : '')));
+    if (o.note) td.appendChild(el('div', 'pdu-meta', o.note));
+    if (o.warn) td.appendChild(el('div', 'pdu-meta pdu-warn', '⚠ ' + o.warn));
+    if (o.find) {
+      var line = el('div', 'pdu-meta'), a = el('a', '', 'Find this book on WorldCat');
+      a.href = o.find; a.target = '_blank'; a.rel = 'noopener';
+      line.appendChild(a); td.appendChild(line);
+    }
     tr.appendChild(td);
     tr.appendChild(el('td', 'pdu-meta', o.skills));
     tr.appendChild(el('td', '', o.lang));
@@ -217,10 +267,10 @@ full-width: true
   }
 
   function render() {
-    var words = fold($('q').value).split(/\s+/).filter(Boolean), cat = $('cat').value,
+    var words = fold($('q').value).split(/\s+/).filter(Boolean), cat = $('cat').value, type = $('type').value,
         lang = $('lang').value, lo = +$('min').value, hi = +$('max').value, ccrs = $('ccrs').checked;
     var hits = rows.filter(function (o) {
-      return (!lang || o.lang === lang) && (!cat || o[cat] > 0) && (!ccrs || o.ccrs) &&
+      return (!type || o.type === type) && (!lang || o.lang === lang) && (!cat || o[cat] > 0) && (!ccrs || o.ccrs) &&
         o.total >= lo && o.total <= hi &&
         words.every(function (w) { return o.text.indexOf(w) >= 0; });
     }).sort(function (a, b) {
@@ -228,13 +278,14 @@ full-width: true
       var d = typeof x === 'number' ? x - y : x.localeCompare(y, undefined, { numeric: true });
       return d * sortDir || a.title.localeCompare(b.title, undefined, { numeric: true });
     });
+    var noun = type || 'resource';
     var frag = document.createDocumentFragment();
     hits.slice(0, shown).forEach(function (o) { frag.appendChild(rowEl(o)); });
     $('rows').textContent = '';
     $('rows').appendChild(frag);
     $('count').textContent = hits.length
-      ? 'Showing ' + Math.min(shown, hits.length).toLocaleString() + ' of ' + hits.length.toLocaleString() + (hits.length === 1 ? ' course' : ' courses')
-      : 'No courses match. Try fewer filters.';
+      ? 'Showing ' + Math.min(shown, hits.length).toLocaleString() + ' of ' + hits.length.toLocaleString() + ' ' + noun + (hits.length === 1 ? '' : 's')
+      : 'No ' + noun + 's match. Try fewer filters.';
     $('more').hidden = hits.length <= shown;
     document.querySelectorAll('#pdu thead button').forEach(function (b) {
       var th = b.parentNode;
@@ -258,15 +309,19 @@ full-width: true
     $('range-text').textContent = a === b ? a.toFixed(2) : a.toFixed(2) + ' to ' + b.toFixed(2);
   }
 
+  // The slider runs from the smallest to the largest total of the chosen type
   function setupSlider() {
-    var totals = rows.map(function (o) { return o.total; });
+    var type = $('type').value;
+    var totals = rows.filter(function (o) { return !type || o.type === type; }).map(function (o) { return o.total; });
+    if (!totals.length) totals = [0];
     var lo = Math.floor(Math.min.apply(null, totals) * 4) / 4, hi = Math.ceil(Math.max.apply(null, totals) * 4) / 4;
     ['min', 'max'].forEach(function (id) { $(id).min = lo; $(id).max = hi; });
+    $('min').value = lo; $('max').value = hi; drawSlider();
   }
 
   function reset() {
-    $('q').value = $('cat').value = '';
-    $('min').value = $('min').min; $('max').value = $('max').max; drawSlider();
+    $('q').value = $('type').value = $('cat').value = '';
+    setupSlider();
     $('lang').value = DEFAULT_LANGUAGE;
     if ($('lang').selectedIndex < 0) $('lang').value = '';
     $('ccrs').checked = false;
@@ -276,6 +331,7 @@ full-width: true
 
   $('q').addEventListener('input', update);
   ['cat', 'lang', 'ccrs'].forEach(function (id) { $(id).addEventListener('change', update); });
+  $('type').addEventListener('change', function () { setupSlider(); update(); });
   $('min').addEventListener('input', function () { if (+this.value > +$('max').value) this.value = $('max').value; drawSlider(); update(); });
   $('max').addEventListener('input', function () { if (+this.value < +$('min').value) this.value = $('min').value; drawSlider(); update(); });
   $('sort').addEventListener('change', function () {
@@ -300,21 +356,32 @@ full-width: true
   ['scroll', 'resize'].forEach(function (ev) { window.addEventListener(ev, placeHead, { passive: true }); });
   placeHead();
 
-  fetch(SHEET + '/pub?gid=0&single=true&output=csv')
-    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-    .then(function (text) {
-      rows = load(text);
+  function getTab(gid) {
+    return fetch(SHEET + '/pub?gid=' + gid + '&single=true&output=csv')
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+  }
+
+  // If one tab can't be read, show the other rather than nothing
+  var failed = [];
+  function attempt(name, gid, load) {
+    return getTab(gid).then(load).catch(function (e) { console.error(name, e); failed.push(name); return []; });
+  }
+
+  Promise.all([attempt('courses', COURSES_GID, loadCourses), attempt('books', BOOKS_GID, loadBooks)])
+    .then(function (lists) {
+      rows = lists[0].concat(lists[1]);
+      if (!rows.length) throw new Error('No data loaded');
       var langs = {};
       rows.forEach(function (o) { if (o.lang) langs[o.lang] = 1; });
       Object.keys(langs).sort().forEach(function (l) { var op = el('option', '', l); op.value = l; $('lang').appendChild(op); });
-      setupSlider();
       reset();
-      $('status').hidden = true;
+      $('status').hidden = !failed.length;
+      $('status').textContent = failed.length ? 'The list of ' + failed[0] + " couldn't be loaded, so it's missing for now." : '';
       $('app').hidden = false;
     })
     .catch(function (e) {
       console.error(e);
-      $('status').textContent = 'The course list could not be loaded. ';
+      $('status').textContent = 'The list could not be loaded. ';
       var a = el('a', '', 'Open the spreadsheet instead');
       a.href = SHEET + '/pubhtml?gid=0&single=true';
       $('status').appendChild(a);
