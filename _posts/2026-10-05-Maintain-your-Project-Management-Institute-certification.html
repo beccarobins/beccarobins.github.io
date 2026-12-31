@@ -206,7 +206,10 @@ full-width: true
   }
 
   function loadCourses(text) {
-    return finish(readTab(text, ['Resource', 'Language', 'Total PDUs']).map(function (get) {
+    // Courses ticked as Retired stay in the sheet but are left off the page
+    return finish(readTab(text, ['Resource', 'Language', 'Total PDUs']).filter(function (get) {
+      return get('Retired').toUpperCase() !== 'TRUE';
+    }).map(function (get) {
       var id = get('PMI Course ID'), ccrs = get('Confirmed in CCRS').toUpperCase() === 'TRUE',
           missing = !ccrs && get('Not in CCRS').toUpperCase() === 'TRUE';
       return {
